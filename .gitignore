@@ -1,0 +1,17 @@
+# Данные и артефакты — большие бинарники, не в git
+data/
+artifacts/
+demo_assets/
+*.pth
+*.onnx
+*.npy
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Эксперименты и окружение
+wandb/
+.venv/
+*.egg-info/
