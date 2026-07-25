@@ -10,10 +10,12 @@ from .metrics import recall_at_k
 def load_model(ckpt, device):
     if ckpt:
         state = torch.load(ckpt, map_location=device, weights_only=True)
+        backbone = state.get("backbone", "resnet50")
         pooling = state.get("pooling", "avg")
-        model = EmbeddingNet(emb_dim=state["emb_dim"], pooling=pooling)
+        model = EmbeddingNet(backbone=backbone, emb_dim=state["emb_dim"],
+                             pooling=pooling, pretrained=False)
         model.load_state_dict(state["model"])
-        tag = f"Обученная модель ({ckpt}, pooling={pooling})"
+        tag = f"{backbone} ({ckpt}, pooling={pooling})"
     else:
         model = build_backbone("resnet50", pretrained=True)
         tag = "Zero-shot baseline (ImageNet-фичи)"

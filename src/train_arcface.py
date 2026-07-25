@@ -22,6 +22,8 @@ def set_seed(s=42):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default="data/Stanford_Online_Products")
+    ap.add_argument("--backbone", default="resnet50")
+    ap.add_argument("--pooling", default="avg", choices=["avg", "gem"])
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--batch-size", type=int, default=128)
     ap.add_argument("--emb-dim", type=int, default=512)
@@ -30,22 +32,25 @@ def main():
     ap.add_argument("--lr-backbone", type=float, default=1e-4)
     ap.add_argument("--lr-head", type=float, default=1e-3)
     ap.add_argument("--warmup-epochs", type=float, default=1.0)
-    ap.add_argument("--out", default="best_arcface_v2.pth")
+    ap.add_argument("--out", default=None)
     args = ap.parse_args()
+    if args.out is None:
+        args.out = f"ckpt_{args.backbone}_{args.pooling}.pth"
     set_seed(42)
     device = "cuda"
 
     paths, labels = parse_sop(args.root, "train")
     (tr_p, tr_l), (va_p, va_l) = make_train_val_split(paths, labels, n_val_classes=1000)
-    # Ремап меток train -> непрерывные 0..C-1 (нужно для классификации ArcFace)
     classes = sorted(set(tr_l))
     class_to_idx = {c: i for i, c in enumerate(classes)}
     tr_y = [class_to_idx[c] for c in tr_l]
     num_classes = len(classes)
+    print(f"backbone={args.backbone} pooling={args.pooling} -> {args.out}")
     print(f"train: {len(tr_p)} фото / {num_classes} классов | "
           f"val: {len(va_p)} фото / {len(set(va_l))} классов")
 
-    model = EmbeddingNet(emb_dim=args.emb_dim, pooling="gem").to(device)
+    model = EmbeddingNet(backbone=args.backbone, emb_dim=args.emb_dim,
+                         pooling=args.pooling, pretrained=True).to(device)
     head = ArcFace(args.emb_dim, num_classes, s=args.s, m=args.m).to(device)
     mean, std, size = get_normalization(model.backbone)
     train_tf = build_train_transform(mean, std, size)
@@ -55,24 +60,24 @@ def main():
                           shuffle=True, num_workers=8, pin_memory=True, drop_last=True)
 
     criterion = nn.CrossEntropyLoss()
-    optim = torch.optim.AdamW([
+    param_groups = [
         {"params": model.backbone.parameters(), "lr": args.lr_backbone},
         {"params": model.proj.parameters(), "lr": args.lr_head},
-        {"params": model.pool.parameters(), "lr": args.lr_head},
         {"params": head.parameters(), "lr": args.lr_head},
-    ], weight_decay=1e-4)
+    ]
+    if model.pool is not None:            # GeM имеет обучаемый p; у avg-пула его нет
+        param_groups.append({"params": model.pool.parameters(), "lr": args.lr_head})
+    optim = torch.optim.AdamW(param_groups, weight_decay=1e-4)
 
     steps_per_epoch = len(train_dl)
     total_steps = args.epochs * steps_per_epoch
     warmup_steps = max(1, int(args.warmup_epochs * steps_per_epoch))
 
     def lr_lambda(step):
-        # Линейный прогрев <- защищаю предобученный backbone от больших
-        # Градиентов случайно инициализированной ArcFace-головы
         if step < warmup_steps:
             return (step + 1) / warmup_steps
         progress = (step - warmup_steps) / max(1, total_steps - warmup_steps)
-        return 0.5 * (1.0 + math.cos(math.pi * progress))  # Косинусный отжиг
+        return 0.5 * (1.0 + math.cos(math.pi * progress))
 
     sched = torch.optim.lr_scheduler.LambdaLR(optim, lr_lambda)
     scaler = torch.amp.GradScaler("cuda")
@@ -86,27 +91,27 @@ def main():
             optim.zero_grad()
             with torch.autocast(device_type="cuda"):
                 emb = model(x)
-            logits = head(emb.float(), y)      # Голову считаю в fp32 (устойчивый arccos)
+            logits = head(emb.float(), y)
             loss = criterion(logits, y)
             scaler.scale(loss).backward()
             scaler.step(optim)
             scaler.update()
-            sched.step()                        # Шаг расписания на КАЖДОЙ итерации
+            sched.step()
             running += loss.item()
 
-        # Валидация по эмбеддингам (голова ArcFace на инференсе не нужна)
         va_emb, va_lab = embed_dataset(model, va_p, va_l, eval_tf, device=device)
         res = recall_at_k(va_emb, va_lab, ks=(1, 10))
-        cur_lr = optim.param_groups[0]["lr"]
-        print(f"[эпоха {epoch}] loss={running/len(train_dl):.4f}  lr_bb={cur_lr:.2e}  "
+        print(f"[эпоха {epoch}] loss={running/len(train_dl):.4f}  "
+              f"lr_bb={optim.param_groups[0]['lr']:.2e}  "
               f"val R@1={res['R@1']*100:.2f}%  R@10={res['R@10']*100:.2f}%")
         if res["R@1"] > best_r1:
             best_r1 = res["R@1"]
             torch.save({"model": model.state_dict(), "emb_dim": args.emb_dim,
-                        "pooling": "gem"}, args.out)
+                        "pooling": args.pooling, "backbone": args.backbone}, args.out)
             print(f"  -> сохранила лучший чекпойнт: val R@1={best_r1*100:.2f}%")
 
-    print(f"=========== Готово. Лучший val R@1={best_r1*100:.2f}% -> {args.out} ===========")
+    print(f"=========== Готово [{args.backbone}]. "
+          f"Лучший val R@1={best_r1*100:.2f}% -> {args.out} ===========")
 
 
 if __name__ == "__main__":
