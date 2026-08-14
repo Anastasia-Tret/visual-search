@@ -1,10 +1,15 @@
-faiss-cpu==1.14.3
-gradio==6.20.0
-gradio_client==2.5.0
-hf-gradio==0.4.1
-numpy==2.4.4
-open_clip_torch==3.3.0
-pillow==12.2.0
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1+cpu
+torchvision==0.20.1+cpu
 timm==1.0.28
-torch==2.5.1+cu121
-torchvision==0.20.1+cu121
+faiss-cpu==1.14.3
+open_clip_torch==3.3.0
+gradio==6.20.0
+ultralytics==8.4.120
+pillow==12.2.0
+numpy==2.4.4
+tqdm
+
+
+
+

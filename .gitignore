@@ -15,3 +15,11 @@ __pycache__/
 wandb/
 .venv/
 *.egg-info/
+
+# Авто-скачиваемые веса YOLO
+yolo11n.pt
+
+# Одноразовые smoke/валидационные скрипты
+smoke_*.py
+test_search.py
+check_neg.py
