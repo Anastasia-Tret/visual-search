@@ -1,4 +1,3 @@
-from ultralytics import YOLO
 from PIL import ImageDraw
 
 _yolo = None
@@ -7,12 +6,13 @@ _yolo = None
 def get_detector(weights="yolo11n.pt"):
     global _yolo
     if _yolo is None:
+        from ultralytics import YOLO  # Ultralytics только при детекции
         _yolo = YOLO(weights)
     return _yolo
 
 
 def detect_objects(img, conf=0.25, max_boxes=6):
-    """Class-agnostic: боксы (x1,y1,x2,y2) по убыванию площади. Класс не использую."""
+    """Class-agnostic: боксы (x1,y1,x2,y2) по убыванию площади. Класс не используется."""
     det = get_detector()
     r = det(img, conf=conf, verbose=False)[0]
     boxes = []
