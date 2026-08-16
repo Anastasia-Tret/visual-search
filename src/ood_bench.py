@@ -9,6 +9,22 @@ from .extract import embed_dataset
 from .eval import load_model
 
 
+def knn_ood_score(ref, queries, k, exclude_self=False):
+    """OOD-скор = 1 - (косинус до k-го ближайшего соседа в референсе).
+    Выше -> более OOD. exclude_self = True, когда queries совпадают с ref
+    (ID-запрос ищет сам себя -> self отбрасывается). Входы нормируются внутри."""
+    ref = np.ascontiguousarray(ref.astype("float32"))
+    queries = np.ascontiguousarray(queries.astype("float32"))
+    faiss.normalize_L2(ref)
+    faiss.normalize_L2(queries)
+    index = faiss.IndexFlatIP(ref.shape[1])
+    index.add(ref)
+    kk = k + 1 if exclude_self else k
+    sims, _ = index.search(queries, kk)
+    kth = sims[:, k] if exclude_self else sims[:, k - 1]
+    return 1.0 - kth
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default="data/Stanford_Online_Products")
@@ -24,35 +40,23 @@ def main():
     cats = np.array([category_of(p) for p in paths])
 
     emb, _ = embed_dataset(model, paths, labels, tf, device=device)
-    emb = np.ascontiguousarray(emb.astype("float32"))
-    faiss.normalize_L2(emb)
-
     is_ood = np.isin(cats, args.ood_cats)
-    ref = np.ascontiguousarray(emb[~is_ood])       # in-catalog референс = ID-запросы
-    ood_q = np.ascontiguousarray(emb[is_ood])      # OOD-запросы
-
-    index = faiss.IndexFlatIP(ref.shape[1])
-    index.add(ref)
-
-    maxk = max(args.ks)
-    sims_id, _ = index.search(ref, maxk + 1)        # self в столбце 0
-    sims_ood, _ = index.search(ood_q, maxk)
-
+    ref, ood_q = emb[~is_ood], emb[is_ood]
     y = np.concatenate([np.zeros(len(ref)), np.ones(len(ood_q))])
+
     print(f"=========== OOD-бенчмарк [{tag}] ===========")
     print(f"OOD-категории: {args.ood_cats} | ID: {len(ref)}, OOD: {len(ood_q)}")
     print(f"{'k':<8}{'AUROC kNN-OOD':>16}")
     for k in args.ks:
-        knn_id = 1.0 - sims_id[:, k]                # k-й сосед (после self)
-        knn_ood = 1.0 - sims_ood[:, k - 1]
-        auroc = roc_auc_score(y, np.concatenate([knn_id, knn_ood]))
+        s_id = knn_ood_score(ref, ref, k, exclude_self=True)
+        s_ood = knn_ood_score(ref, ood_q, k, exclude_self=False)
+        auroc = roc_auc_score(y, np.concatenate([s_id, s_ood]))
         note = "  <- = max-sim (1-NN)" if k == 1 else ""
-        print(f"k={k:<6}{auroc*100:>14.2f}%{note}")
+        print(f"k={k:<6}{auroc * 100:>14.2f}%{note}")
 
 
 if __name__ == "__main__":
     main()
-
 
 
 

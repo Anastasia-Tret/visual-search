@@ -23,3 +23,5 @@ yolo11n.pt
 smoke_*.py
 test_search.py
 check_neg.py
+.pytest_cache/
+.pytest_cache/
