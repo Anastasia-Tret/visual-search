@@ -9,6 +9,8 @@ tqdm
 scikit-learn
 pytest
 
+# Для benchmarks/: экспорт в ONNX и эксперименты с int8-квантизацией
+onnxruntime
 
 
 

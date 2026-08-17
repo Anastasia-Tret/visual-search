@@ -1,10 +1,13 @@
-# Данные и артефакты — большие бинарники, не в git
+# Данные и артефакты (большие бинарники)
 data/
 artifacts/
 demo_assets/
 *.pth
 *.onnx
 *.npy
+
+# Логи прогонов (seed sweep и пр.)
+*.log
 
 # Python
 __pycache__/
@@ -24,4 +27,6 @@ smoke_*.py
 test_search.py
 check_neg.py
 .pytest_cache/
-.pytest_cache/
+
+
+
