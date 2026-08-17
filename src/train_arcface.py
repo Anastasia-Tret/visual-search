@@ -34,12 +34,13 @@ def main():
     ap.add_argument("--warmup-epochs", type=float, default=1.0)
     ap.add_argument("--cat-weight", type=float, default=0.0,
                     help="Вес мультизадачной категорийной CE (0 = выключено)")
+    ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
     if args.out is None:
         suffix = f"_mtl{args.cat_weight}" if args.cat_weight > 0 else ""
-        args.out = f"ckpt_{args.backbone}_{args.pooling}{suffix}.pth"
-    set_seed(42)
+        args.out = f"ckpt_{args.backbone}_{args.pooling}{suffix}_s{args.seed}.pth"
+    set_seed(args.seed)
     device = "cuda"
 
     paths, labels = parse_sop(args.root, "train")
