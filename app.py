@@ -1,5 +1,6 @@
 import json
 import math
+import os
 from collections import Counter
 from pathlib import Path
 import numpy as np
@@ -186,9 +187,10 @@ with gr.Blocks(title="Visual Search для e-commerce") as demo:
 demo.queue()
 
 if __name__ == "__main__":
-    demo.launch(allowed_paths=[THUMBS_DIR], max_file_size="10mb")\
-
-
-
-
-
+    # Публичная ссылка включается переменной окружения, чтобы она никогда
+    # не поднималась случайно: GRADIO_SHARE=1 python app.py
+    demo.launch(
+        allowed_paths=[THUMBS_DIR],
+        max_file_size="10mb",
+        share=os.getenv("GRADIO_SHARE", "0") == "1",
+    )
