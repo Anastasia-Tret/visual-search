@@ -1,4 +1,4 @@
-# Данные и артефакты (большие бинарники)
+# Данные и артефакты — большие бинарники
 data/
 artifacts/
 demo_assets/
@@ -9,10 +9,14 @@ demo_assets/
 # Логи прогонов (seed sweep и пр.)
 *.log
 
+# Выгрузки результатов бенчмарков
+benchmarks/*.csv
+
 # Python
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+.pytest_cache/
 
 # Эксперименты и окружение
 wandb/
@@ -22,11 +26,6 @@ wandb/
 # Авто-скачиваемые веса YOLO
 yolo11n.pt
 
-# Одноразовые smoke/валидационные скрипты
-smoke_*.py
-test_search.py
-check_neg.py
-.pytest_cache/
-
-
-
+# Одноразовые smoke-скрипты в корне
+/smoke_*.py
+/check_neg.py
